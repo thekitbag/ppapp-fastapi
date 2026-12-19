@@ -8,6 +8,8 @@ from alembic.config import Config
 from app.db import Base
 from app import models
 
+OAUTH_TABLES = {'oauth_clients', 'oauth_grants', 'oauth_authorization_codes', 'oauth_access_tokens'}
+
 
 @pytest.mark.skipif(not os.getenv('MCP_TEST_DATABASE_URL'), reason='Set MCP_TEST_DATABASE_URL to a local PostgreSQL admin database')
 def test_postgres_upgrade_downgrade_and_uniqueness(monkeypatch):
@@ -25,14 +27,16 @@ def test_postgres_upgrade_downgrade_and_uniqueness(monkeypatch):
         Base.metadata.create_all(engine)
         monkeypatch.setenv('DATABASE_URL', url.render_as_string(hide_password=False))
         config = Config('alembic.ini')
-        command.stamp(config, 'b12a7c04d002')
+        command.stamp(config, 'head')
         command.downgrade(config, '20260228_report001')
         assert 'api_tokens' not in sa.inspect(engine).get_table_names()
+        assert not OAUTH_TABLES & set(sa.inspect(engine).get_table_names())
         assert 'plan_ref' not in {c['name'] for c in sa.inspect(engine).get_columns('goals')}
         with engine.begin() as conn:
             conn.execute(sa.text("INSERT INTO users(id,provider,provider_sub,email,created_at) VALUES ('a','google','a','a@example.com',CURRENT_TIMESTAMP), ('b','google','b','b@example.com',CURRENT_TIMESTAMP)"))
             conn.execute(sa.text("INSERT INTO goals(id,user_id,title,status,is_closed,is_archived,priority,created_at) VALUES ('old','a','Existing','on_target',false,false,0,CURRENT_TIMESTAMP)"))
         command.upgrade(config, 'head')
+        assert OAUTH_TABLES <= set(sa.inspect(engine).get_table_names())
         with engine.begin() as conn:
             assert conn.scalar(sa.text("SELECT title FROM goals WHERE id='old'")) == 'Existing'
             assert conn.scalar(sa.text("SELECT plan_ref FROM goals WHERE id='old'")) is None

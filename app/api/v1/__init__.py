@@ -1,9 +1,10 @@
 from fastapi import APIRouter
 from . import tasks, projects, goals, health, recommendations, imports, auth, reports
-from . import tokens
+from . import tokens, oauth
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(tokens.router, prefix="/tokens", tags=["tokens"])
+api_router.include_router(oauth.grants_router, prefix="/oauth", tags=["oauth"])
 
 # Clean service-based routers
 api_router.include_router(tasks.router, prefix="/tasks", tags=["tasks"])

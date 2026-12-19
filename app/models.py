@@ -251,3 +251,49 @@ class ApiToken(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
     last_used_at = Column(DateTime(timezone=True), nullable=True)
     revoked_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class OAuthClient(Base):
+    """Dynamically registered OAuth client (e.g. ChatGPT connectors)."""
+    __tablename__ = "oauth_clients"
+    id = Column(String, primary_key=True)
+    client_name = Column(String, nullable=True)
+    client_secret_hash = Column(String(64), nullable=True)
+    token_endpoint_auth_method = Column(String, nullable=False)
+    redirect_uris = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+
+
+class OAuthGrant(Base):
+    """One user's approval of one client; holds the current rotating refresh token."""
+    __tablename__ = "oauth_grants"
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    client_id = Column(String, ForeignKey("oauth_clients.id", ondelete="CASCADE"), nullable=False, index=True)
+    scopes = Column(JSON, nullable=False)
+    refresh_token_hash = Column(String(64), nullable=False, unique=True)
+    refresh_expires_at = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+    last_used_at = Column(DateTime(timezone=True), nullable=True)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class OAuthAuthorizationCode(Base):
+    """Single-use, short-lived authorization code bound to a PKCE challenge."""
+    __tablename__ = "oauth_authorization_codes"
+    code_hash = Column(String(64), primary_key=True)
+    client_id = Column(String, ForeignKey("oauth_clients.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    redirect_uri = Column(Text, nullable=False)
+    code_challenge = Column(String(128), nullable=False)
+    scopes = Column(JSON, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used_at = Column(DateTime(timezone=True), nullable=True)
+    grant_id = Column(String, ForeignKey("oauth_grants.id", ondelete="CASCADE"), nullable=True)
+
+
+class OAuthAccessToken(Base):
+    __tablename__ = "oauth_access_tokens"
+    token_hash = Column(String(64), primary_key=True)
+    grant_id = Column(String, ForeignKey("oauth_grants.id", ondelete="CASCADE"), nullable=False, index=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)

@@ -16,6 +16,29 @@ class DevLoginRequest(BaseModel):
     email: str
     name: str
 
+RETURN_COOKIE = "login_return_to"
+
+
+def safe_return_to(value: Optional[str]) -> Optional[str]:
+    """Only the MCP OAuth consent page may be a post-login destination (no open redirects)."""
+    if (value and value.startswith("/oauth/authorize?") and len(value) <= 4000
+            and not any(ch in value for ch in "\\\r\n")):
+        return value
+    return None
+
+
+def remember_return_to(request: Request, response: Response, cookie_settings: dict) -> None:
+    return_to = safe_return_to(request.query_params.get("return_to"))
+    if return_to:
+        response.set_cookie(key=RETURN_COOKIE, value=return_to, **cookie_settings)
+    else:
+        response.delete_cookie(RETURN_COOKIE, path="/")
+
+
+def login_destination(request: Request) -> str:
+    return safe_return_to(request.cookies.get(RETURN_COOKIE)) or settings.app_base_url
+
+
 # Global auth service instance (initialized lazily)
 auth_service = None
 
@@ -47,6 +70,7 @@ async def microsoft_login(request: Request, response: Response):
             value=state,
             **cookie_settings
         )
+        remember_return_to(request, response, cookie_settings)
         
         logger.info("Redirecting user to Microsoft login")
         return response
@@ -106,7 +130,7 @@ async def microsoft_callback(
         auth_svc = get_auth_service()
         cookie_settings = auth_svc.get_cookie_settings()
 
-        response = RedirectResponse(url=settings.app_base_url, status_code=302)
+        response = RedirectResponse(url=login_destination(request), status_code=302)
         response.set_cookie(
             key=settings.session_cookie_name,
             value=session_token,
@@ -121,6 +145,7 @@ async def microsoft_callback(
             value="",
             **cookie_settings
         )
+        response.set_cookie(key=RETURN_COOKIE, value="", **cookie_settings)
         
         logger.info('Successfully authenticated user')
         return response
@@ -153,6 +178,7 @@ async def google_login(request: Request, response: Response):
             value=state,
             **cookie_settings
         )
+        remember_return_to(request, response, cookie_settings)
         
         logger.info("Redirecting user to Google login")
         return response
@@ -209,7 +235,7 @@ async def google_callback(
         auth_svc = get_auth_service()
         cookie_settings = auth_svc.get_cookie_settings()
         
-        response = RedirectResponse(url=settings.app_base_url, status_code=302)
+        response = RedirectResponse(url=login_destination(request), status_code=302)
         response.set_cookie(
             key=settings.session_cookie_name,
             value=session_token,
@@ -224,6 +250,7 @@ async def google_callback(
             value="",
             **cookie_settings
         )
+        response.set_cookie(key=RETURN_COOKIE, value="", **cookie_settings)
         
         logger.info('Successfully authenticated Google user')
         return response

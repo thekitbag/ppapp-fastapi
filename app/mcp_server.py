@@ -1,4 +1,4 @@
-"""PAT-only, stateless MCP adapter. Read and write tools share owned services and atomic operations."""
+"""Bearer-authenticated (PAT or MCP OAuth access token), stateless MCP adapter. Read and write tools share owned services and atomic operations."""
 import inspect
 import logging
 import time
@@ -85,7 +85,8 @@ def create_mcp(owner):
                      'After approval, submit the same batch with dry_run=false. No delete tools are available.',
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=True,
             allowed_hosts=['api.eigentask.co.uk', 'localhost:*', '127.0.0.1:*'],
-            allowed_origins=['https://api.eigentask.co.uk', 'http://localhost:*', 'http://127.0.0.1:*']))
+            allowed_origins=['https://api.eigentask.co.uk', 'https://chatgpt.com', 'https://chat.openai.com',
+                             'http://localhost:*', 'http://127.0.0.1:*']))
     # SDK validation/transport error logs can include user-supplied arguments.
     sdk_logger = logging.getLogger('mcp')
     sdk_logger.handlers = [logging.NullHandler()]
@@ -110,7 +111,7 @@ def create_mcp(owner):
     async def call(name, **arguments):
         identity = identity_context.get()
         if identity is None:
-            return failure('unauthenticated', 'Personal access token required')
+            return failure('unauthenticated', 'Personal access token or OAuth access token required')
         started = time.monotonic()
         outcome = 'ok'
         try:

@@ -43,6 +43,8 @@ class Settings(BaseModel):
     jwt_secret: Optional[str] = None
     allowlist_emails: Optional[str] = None
     app_base_url: str = "http://localhost:3000"
+    # Public origin of this API; the MCP OAuth issuer and resource are derived from it.
+    api_base_url: str = "http://localhost:8000"
     
     # Recommendations
     use_llm_prioritization: bool = False
@@ -110,6 +112,7 @@ class Settings(BaseModel):
             jwt_secret=os.getenv("JWT_SECRET"),
             allowlist_emails=os.getenv("ALLOWLIST_EMAILS"),
             app_base_url=os.getenv("APP_BASE_URL", "http://localhost:3000"),
+            api_base_url=os.getenv("API_BASE_URL", "http://localhost:8000").rstrip("/"),
             use_llm_prioritization=os.getenv("USE_LLM_PRIORITIZATION", "false").lower() == "true",
             llm_api_key=os.getenv("LLM_API_KEY") or None,
             llm_model=os.getenv("LLM_MODEL", "gpt-4.1-mini"),
