@@ -33,16 +33,26 @@ class TokenService(BaseService):
             self.commit()
 
     def authenticate(self, authorization):
+        """Accept a personal access token or an MCP OAuth access token (`et_oat_`)."""
+        from app.services.oauth import ACCESS_PREFIX, OAuthService, bearer_challenge
         scheme, _, plaintext = (authorization or '').partition(' ')
-        if scheme.lower() != 'bearer' or not plaintext.startswith('et_pat_') or len(plaintext) > 256:
-            raise HTTPException(401, 'A personal access token is required', headers={'WWW-Authenticate': 'Bearer'})
+        if scheme.lower() != 'bearer' or len(plaintext) > 256 or not plaintext.startswith(('et_pat_', ACCESS_PREFIX)):
+            raise HTTPException(401, 'A personal access token or OAuth access token is required',
+                                headers={'WWW-Authenticate': bearer_challenge()})
+        if plaintext.startswith(ACCESS_PREFIX):
+            identity = OAuthService(self.db).authenticate_access_token(plaintext)
+            if identity is None:
+                raise HTTPException(401, 'Invalid, expired or revoked access token',
+                                    headers={'WWW-Authenticate': bearer_challenge('invalid_token')})
+            return identity
         token = self.db.query(ApiToken).filter(
             ApiToken.token_hash == hashlib.sha256(plaintext.encode()).hexdigest(),
             ApiToken.revoked_at.is_(None),
         ).first()
         user = self.db.get(User, token.user_id) if token else None
         if user is None:
-            raise HTTPException(401, 'Invalid or revoked personal access token', headers={'WWW-Authenticate': 'Bearer'})
+            raise HTTPException(401, 'Invalid or revoked personal access token',
+                                headers={'WWW-Authenticate': bearer_challenge('invalid_token')})
         token.last_used_at = datetime.now(timezone.utc)
         identity = {'user_id': user.id, 'email': user.email, 'name': user.name,
                     'provider': user.provider.value, 'token_id': token.id,

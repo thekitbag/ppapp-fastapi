@@ -8,6 +8,10 @@ primary_region = 'lhr'
 
 [build]
 
+[env]
+  # Public origin; MCP OAuth issuer, resource and discovery URLs are derived from it.
+  API_BASE_URL = 'https://api.eigentask.co.uk'
+
 [deploy]
   release_command = "python -m alembic -c alembic.ini upgrade head"
 

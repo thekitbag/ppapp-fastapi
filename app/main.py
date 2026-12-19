@@ -68,6 +68,9 @@ def create_app() -> FastAPI:
     
     # Include API routes
     app.include_router(api_router)
+    # MCP OAuth discovery and protocol endpoints sit at the root (RFC 8414/9728 fix the paths).
+    from app.api.v1 import oauth as oauth_v1
+    app.include_router(oauth_v1.router)
 
     if is_test_mode():
         configure_test_overrides(app)
